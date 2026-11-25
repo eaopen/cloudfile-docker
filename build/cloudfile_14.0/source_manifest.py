@@ -19,6 +19,20 @@ SOURCE_NAMES = (
 )
 REF_RE = re.compile(r"^[0-9a-f]{40}$")
 
+# 修改原因（2026-11-25）：内网 GitLab 只提供 http（8040 端口无 TLS），
+# 构建清单指向它后必须放行，否则 resolve/receipt 校验直接报
+# "must use an absolute HTTPS URL"。只白名单内网主机，外部来源仍强制 https。
+ALLOWED_HTTP_HOSTS = {"10.12.1.138"}
+
+
+def _is_trusted_source_url(url):
+    parsed = urlparse(url if isinstance(url, str) else "")
+    if not parsed.netloc:
+        return False
+    if parsed.scheme == "https":
+        return True
+    return parsed.scheme == "http" and parsed.hostname in ALLOWED_HTTP_HOSTS
+
 
 def load_manifest(path):
     with Path(path).open(encoding="utf-8") as manifest_file:
@@ -46,9 +60,9 @@ def validate_manifest(manifest):
     for name, source in sources.items():
         if not isinstance(source, dict) or set(source) != {"url", "ref"}:
             raise ValueError(f"source {name!r} must contain only url and ref")
-        parsed = urlparse(source["url"] if isinstance(source["url"], str) else "")
-        if parsed.scheme != "https" or not parsed.netloc:
-            raise ValueError(f"source {name!r} must use an absolute HTTPS URL")
+        if not _is_trusted_source_url(source["url"]):
+            raise ValueError(f"source {name!r} must use an absolute HTTPS URL"
+                             f" (http is allowed only for {sorted(ALLOWED_HTTP_HOSTS)})")
         if not isinstance(source["ref"], str) or not REF_RE.fullmatch(source["ref"]):
             raise ValueError(f"source {name!r} requires an immutable 40-character commit pin")
     return manifest

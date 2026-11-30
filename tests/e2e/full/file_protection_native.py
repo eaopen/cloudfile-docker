@@ -126,6 +126,12 @@ def phase():
             assert not api.get_file_id_by_path(target, parent.rstrip('/') + '/blocked.txt')
         assert api.post_dir(repo, '/', 'editable-sibling', OWNER) == 0
         view = p.ObjectProtectionStatus()
+        for target, expected_direct in ((shared, True), (nested_share, False)):
+            request = SimpleNamespace(user=admin, query_params={'repo_id': target, 'path': '/', 'entry_type': 'dir'})
+            root_state = view.get(request)
+            assert root_state.status_code == 200, root_state.data
+            assert root_state.data['direct'] == expected_direct and root_state.data['protected']
+            assert not root_state.data['native_repo'] and root_state.data['path'] == '/'
         request = SimpleNamespace(user=admin, query_params={'repo_id': shared, 'path': '/original.prt', 'entry_type': 'file'})
         state_result = view.get(request)
         assert state_result.status_code == 200 and state_result.data['inherited'], state_result.data

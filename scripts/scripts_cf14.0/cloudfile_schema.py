@@ -11,7 +11,7 @@ COLUMNS = {
     'cf_sso_group_map': 'provider subject_type namespace external_id group_id',
     'cf_dir_acl': 'repo_id path_hash path subject_type provider namespace external_id permission inherit share_mode revision',
     'cf_edit_guard': 'repo_id path_hash path guard_id generation owner_uid owner_native_user terminal_type terminal_name checkout_ip proof_digest base_file_id lease_expires_at created_at updated_at',
-    'cf_file_protection': 'repo_id path_hash path file_id protected_by protected_at',
+    'cf_file_protection': 'repo_id path_hash path file_id entry_type protected_by protected_at',
     'cf_audit_event': 'id repo_id object_type object_id operation operator source before after source_path target_path path_hash commit_id result failure_reason occurred_at',
 }
 INDEXES = {

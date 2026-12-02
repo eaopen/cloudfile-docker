@@ -19,6 +19,31 @@ docker compose logs -f cloudfile
 
 首次启动会初始化数据库、Seafile 配置和管理员账号；`INIT_SEAFILE_ADMIN_*` 只在首次初始化时使用。
 
+## 多实例共享 SSO（可选）
+
+同一安全域的多个独立 CloudFile 实例可共用一个 Authentik Application/OAuth Provider（Client ID、Secret、端点与身份声明），不要求每实例新建 Provider。DEV/PROD、不同客户或不同安全策略仍分别配置。每实例保留自己的 canonical 外部地址、数据库、Session/CSRF、权限和服务凭据。
+
+1. 在已有 CloudFile OAuth Provider 中登记每个实例**准确的**回调 URI（Strict），例如 `https://cf1.example.com/oauth/callback/`、`https://cf2.example.com/oauth/callback/`。若实际 canonical 有 SITE_ROOT 前缀则包含该前缀。不要使用任意通配回调；不更改现有 Provider 名称、subject 模式或账号绑定。启动器根据当前实例的 protocol、hostname 和 SITE_ROOT 生成回调，无需另配回调变量。
+2. 在受控部署目录创建一份公共 `.env.sso`（权限 0600，禁止提交）。新部署可从本目录 `.env.example` 中提取 `CF_ENABLE_SSO`、`CF_SSO_OAUTH_*`、`CF_SSO_EAP_OIDC_*` 变量，按真实 IdP 填写并启用 SSO；现有部署保留原来已验收的值。例子：
+
+   ```bash
+   (umask 077; set -C; grep -E '^(CF_ENABLE_SSO|CF_SSO_OAUTH_[A-Z_]+|CF_SSO_EAP_OIDC_[A-Z_]+)=' .env.example > .env.sso)
+   ```
+
+   EAP 场景保留可信 userId/工号映射及 Issuer/JWKS 配置。组织目录地址可按相同方式维护，但机器认证 secret/key-id、管理员及 Federation 凭据不随 OAuth Client 自动共享，按现有信任边界配置。
+3. 每实例的 `.env` 仅保存本实例配置；删除已继承的重复 SSO 键（包括空值或 `CF_ENABLE_SSO=false`），仅保留有意覆盖的项。使用不同 Compose project 名称、数据目录、独立的密钥、端口或反向代理入口；原生网页优先不同主机名，避免同域根路径 Cookie 相互覆盖。不能只改端口来隔离 Cookie。EAP 的服务端会话与原生短期文件票据继续按实例使用。
+4. 在各自实例的部署目录执行，公共文件路径按现场调整：
+
+   ```bash
+   docker compose --env-file /secure/cloudfile/.env.sso --env-file .env config --quiet
+   docker compose --env-file /secure/cloudfile/.env.sso --env-file .env up -d
+   ```
+
+   Compose 按顺序读取文件，后者覆盖前者；shell 中同名变量优先，发布时避免意外覆盖。后续 config/up/重建均使用同样的 env-file 参数。不要输出完整解析配置（含密钥）。单实例原有 `docker compose up -d` 不变。
+5. DEV 双实例验收：验证真实 OAuth 首次登录/建号、交替及并发访问、回调 state 与错误回调拒绝、账号 UID/权限、Cookie 隔离、上传下载、实例离线、注销/撤权及密钥轮换。共享 Client 不代表共享 Session 或跨实例即时注销。共享 Secret 泄漏影响同组实例；有独立安全边界时使用独立 Client，轮换时协调同组实例。不要为此新增认证网关或共享 Session 数据库。
+
+参见 [Compose 多环境文件](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/) 与 [Authentik OAuth2/OIDC Provider](https://docs.goauthentik.io/add-secure-apps/providers/oauth2/)。
+
 ## 组件边界
 
 - **复用 Seafile CE**：资料库、同步、WebDAV、分享、预览，以及 CE 已有的 LDAP/SAML/角色/2FA。

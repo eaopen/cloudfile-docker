@@ -122,6 +122,7 @@ else
         -t "$image" "$context"
 fi
 
+bash "$repo_root/tests/test-image-schema.sh" "$image"
 python3 "$repo_root/build/cloudfile_14.0/build_receipt.py" image "$receipt" "$image"
 echo ''
 echo "Built ${image}"

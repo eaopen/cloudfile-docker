@@ -6,7 +6,7 @@ db=$(docker run -d --network none --tmpfs /var/lib/mysql \
     -e MARIADB_ALLOW_EMPTY_ROOT_PASSWORD=1 -e MARIADB_DATABASE=contract mariadb:11.4)
 trap 'docker rm -fv "$db" >/dev/null' EXIT
 for ((i=0; i<60; i++)); do
-    if docker exec "$db" healthcheck.sh --connect --innodb_initialized; then break; fi
+    if docker exec "$db" healthcheck.sh --connect --innodb_initialized >/dev/null 2>&1; then break; fi
     sleep 1
 done
 docker run --rm --network none --entrypoint sh "$image" -ec '

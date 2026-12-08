@@ -22,13 +22,13 @@ ubuntu_base_image: ubuntu:24.04
 # the resulting immutable source lock is generated, never maintained here.
 forks:
   cloudfile_server:
-    url: https://github.com/eaopen/cloudfile-server.git
+    url: http://10.12.1.138:8040/etech/cloudfile/cloudfile-server.git
     ref: dev
   cloudfile_hub:
-    url: https://github.com/eaopen/cloudfile-hub.git
+    url: http://10.12.1.138:8040/etech/cloudfile/cloudfile-hub.git
     ref: dev
   cloudfile_docker:
-    url: https://github.com/eaopen/cloudfile-docker.git
+    url: http://10.12.1.138:8040/etech/cloudfile/cloudfile-docker.git
     ref: dev
 
 # Not forked. These are the upstream commits each fork is currently synced to.

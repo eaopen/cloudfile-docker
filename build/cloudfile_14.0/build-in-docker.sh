@@ -63,8 +63,20 @@ if docker run --help 2>&1 | grep -q -- '--pull'; then
 fi
 security_arg=()
 docker_major=$(docker version --format '{{.Server.Version}}' | cut -d. -f1)
+kernel_major=$(uname -r | cut -d. -f1)
+kernel_minor=$(uname -r | cut -d. -f2 | cut -d- -f1)
+needs_unconfined_seccomp=0
 if [[ $docker_major =~ ^[0-9]+$ && $docker_major -lt 20 ]]; then
     # Docker 18/19's default seccomp profile rejects Ubuntu 24 thread creation.
+    needs_unconfined_seccomp=1
+fi
+if [[ $kernel_major =~ ^[0-9]+$ ]] && { [[ $kernel_major -lt 5 ]] || { [[ $kernel_major -eq 5 ]] && [[ ${kernel_minor:-0} -lt 8 ]]; }; }; then
+    # 修改原因（2026-11-25）：内核 < 5.8 没有 faccessat2，Ubuntu 24.04 的 glibc
+    # 在 access()/test -r 上会被 Docker 默认 seccomp 拦成 EPERM，表现为 configure
+    # 里 "cannot find sources ... in . or .."（CentOS 7 / 3.10 内核实测）。
+    needs_unconfined_seccomp=1
+fi
+if [[ $needs_unconfined_seccomp == 1 ]]; then
     security_arg=(--security-opt seccomp=unconfined)
 fi
 
